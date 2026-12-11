@@ -522,6 +522,27 @@ public class bnb {
        	}
        	prob[7][0]=cnt21111111/cnt11111111;
        	prob[7][1]=cnt41111111/cnt31111111;
+
+
+
+       	double[][] feats = {preg, glucose, bp, st, insulin, bmi, dpf, age};
+       	double[] classCount = new double[2];   // [0] = no diabetes, [1] = diabetes
+       	for(int j=0; j<768;j++) {
+       		classCount[(int)data[j][8]]++;
+       	}
+       	double[] prior = {classCount[0]/768, classCount[1]/768};
+       	double[][] like = new double[8][2];    // like[f][c] = P(feature f = 1 | class c)
+       	for(int f=0; f<8;f++) {
+       		double[] ones = new double[2];     // rows in each class where feature f is 1
+       		for(int j=0; j<768;j++) {
+       			if(feats[f][j]==1) {
+       				ones[(int)data[j][8]]++;
+       			}
+       		}
+       		for(int c=0; c<2;c++) {
+       			like[f][c] = (ones[c]+1)/(classCount[c]+2);   // +1 and +2 = Laplace smoothing
+       		}
+       	}
        	
      
      
@@ -557,11 +578,11 @@ public class bnb {
            //	System.out.println(k);
           // 	System.out.println(test(proba(conv(ds[0],ds[1],ds[2],ds[3],ds[4],ds[5],ds[6],ds[7]),prob)));
            	av+=(test(proba(conv(ds[0],ds[1],ds[2],ds[3],ds[4],ds[5],ds[6],ds[7]),prob)));
-           	probOutcomes[k]=(test(proba(conv(ds[0],ds[1],ds[2],ds[3],ds[4],ds[5],ds[6],ds[7]),prob)));
+           	probOutcomes[k]=nbProb(conv(ds[0],ds[1],ds[2],ds[3],ds[4],ds[5],ds[6],ds[7]),prior,like);   // CHANGED: naive Bayes instead of the average
            	
            }
         //   System.out.println();
-           double tres = 0.34895833333333304;
+           double tres = 0.5;   
            int[] outcome = new int[768];
           
            double truePositive=0;
@@ -618,6 +639,9 @@ public class bnb {
           
           
           
+           System.out.println("Bernoulli naive Bayes accuracy: " + accuracy);
+           System.out.println("TP " + truePositive + "  FP " + falsePositive + "  TN " + trueNegative + "  FN " + falseNegative);
+
            //NEW SECTION
            //HOORAY HOORAY
            //YAYAYAYYAYYYYY
@@ -1096,7 +1120,26 @@ public class bnb {
       
       
 	}
-	
+
+	public static double nbProb(double[] x, double[] prior, double[][] like) {
+		double[] logScore = new double[2];
+		for(int c=0; c<2;c++) {
+			logScore[c] = Math.log(prior[c]);
+			for(int f=0; f<8;f++) {
+				if(x[f]==1) {
+					logScore[c] += Math.log(like[f][c]);
+				}
+				else {
+					logScore[c] += Math.log(1-like[f][c]);
+				}
+			}
+		}
+		double top = Math.max(logScore[0], logScore[1]);
+		double e0 = Math.exp(logScore[0]-top);
+		double e1 = Math.exp(logScore[1]-top);
+		return e1/(e0+e1);
+	}
+
 	public static double[] proba(double[] in, double[][] ref) {
 		double[] ret = new double[8];
 		for(int k=0; k<8;k++) {
